@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Paisa Tracker</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0F6E56" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Paisa Tracker" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f0; color: #1a1a1a; min-height: 100vh; }
+
+    /* AUTH SCREEN */
+    #authScreen {
+      min-height: 100vh; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 2rem;
+      background: linear-gradient(160deg, #0F6E56 0%, #1D9E75 50%, #E1F5EE 100%);
+    }
+    .auth-card {
+      background: white; border-radius: 20px; padding: 2rem;
+      width: 100%; max-width: 380px; box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+    }
+    .auth-logo { text-align: center; margin-bottom: 1.5rem; }
+    .auth-logo .icon { font-size: 48px; }
+    .auth-logo h1 { font-size: 22px; font-weight: 700; color: #0F6E56; margin-top: 8px; }
+    .auth-logo p { font-size: 13px; color: #888; margin-top: 4px; }
+    .auth-tabs { display: flex; background: #f5f5f0; border-radius: 10px; padding: 4px; margin-bottom: 1.5rem; }
+    .auth-tab { flex: 1; padding: 8px; text-align: center; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; color: #888; transition: all 0.2s; }
+    .auth-tab.active { background: white; color: #0F6E56; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    .inp { width: 100%; padding: 12px 14px; border: 1.5px solid #e0e0e0; border-radius: 10px; font-size: 15px; outline: none; margin-bottom: 12px; transition: border 0.2s; }
+    .inp:focus { border-color: #1D9E75; }
+    .btn-primary { width: 100%; padding: 13px; background: #1D9E75; color: white; border: none; border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+    .btn-primary:active { background: #0F6E56; }
+    .auth-err { color: #E24B4A; font-size: 13px; text-align: center; margin-top: 10px; min-height: 18px; }
+
+    /* MAIN APP */
+    #appScreen { display: none; max-width: 500px; margin: 0 auto; padding-bottom: 80px; }
+
+    /* HEADER */
+    .header { background: #0F6E56; color: white; padding: 16px 16px 20px; position: sticky; top: 0; z-index: 100; }
+    .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .header-top h2 { font-size: 18px; font-weight: 600; }
+    .user-btn { display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.15); border: none; color: white; padding: 6px 10px; border-radius: 20px; cursor: pointer; font-size: 13px; }
+    .metrics-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .metric { background: rgba(255,255,255,0.12); border-radius: 10px; padding: 10px; text-align: center; }
+    .metric .mlabel { font-size: 10px; opacity: 0.8; margin-bottom: 4px; }
+    .metric .mval { font-size: 16px; font-weight: 700; }
+    .metric .mval.pos { color: #a8f0d8; }
+    .metric .mval.neg { color: #ffaaaa; }
+
+    /* ADD SECTION */
+    .add-section { background: white; margin: 12px; border-radius: 16px; padding: 14px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+    .type-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .type-tab { flex: 1; padding: 8px; text-align: center; border-radius: 8px; border: 1.5px solid #e0e0e0; font-size: 14px; font-weight: 500; cursor: pointer; color: #888; background: white; transition: all 0.2s; }
+    .type-tab.inc { border-color: #1D9E75; background: #E1F5EE; color: #0F6E56; }
+    .type-tab.exp { border-color: #E24B4A; background: #FCEBEB; color: #A32D2D; }
+    .form-row { display: flex; gap: 8px; margin-bottom: 8px; }
+    .form-inp { flex: 1; padding: 10px 12px; border: 1.5px solid #e0e0e0; border-radius: 10px; font-size: 14px; outline: none; background: white; color: #1a1a1a; min-width: 0; }
+    .form-inp:focus { border-color: #1D9E75; }
+    select.form-inp { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23888' d='M6 8L0 0h12z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px; }
+    .add-btn { padding: 10px 20px; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .add-btn.inc { background: #1D9E75; color: white; }
+    .add-btn.exp { background: #E24B4A; color: white; }
+
+    /* CHART */
+    .chart-section { background: white; margin: 0 12px 12px; border-radius: 16px; padding: 14px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+    .section-title { font-size: 13px; font-weight: 600; color: #888; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .chart-bars { display: flex; gap: 8px; align-items: flex-end; height: 120px; }
+    .bar-group { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; }
+    .bar-wrap { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 4px; }
+    .bar { width: 28px; border-radius: 6px 6px 0 0; transition: height 0.4s ease; min-height: 4px; }
+    .bar.inc { background: #1D9E75; }
+    .bar.exp { background: #E24B4A; }
+    .bar-label { font-size: 10px; color: #aaa; }
+    .chart-legend { display: flex; gap: 16px; margin-top: 10px; justify-content: center; }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #666; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 3px; }
+
+    /* ENTRIES */
+    .entries-section { background: white; margin: 0 12px 12px; border-radius: 16px; overflow: hidden; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+    .entries-header { display: flex; justify-content: space-between; align-items: center; padding: 14px; border-bottom: 1px solid #f0f0f0; }
+    .filter-pills { display: flex; gap: 6px; }
+    .pill { padding: 4px 12px; border-radius: 20px; border: 1.5px solid #e0e0e0; font-size: 12px; font-weight: 500; cursor: pointer; color: #888; background: white; }
+    .pill.active { background: #1a1a1a; color: white; border-color: #1a1a1a; }
+    .entry { display: flex; align-items: center; padding: 12px 14px; border-bottom: 1px solid #f5f5f0; gap: 10px; }
+    .entry:last-child { border-bottom: none; }
+    .entry-icon { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+    .entry-icon.inc { background: #E1F5EE; }
+    .entry-icon.exp { background: #FCEBEB; }
+    .entry-info { flex: 1; min-width: 0; }
+    .entry-desc { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .entry-meta { font-size: 12px; color: #aaa; margin-top: 2px; }
+    .source-badge { display: inline-block; padding: 2px 7px; border-radius: 20px; font-size: 10px; font-weight: 600; }
+    .s-swiggy { background: #FFF0E6; color: #cc4400; }
+    .s-blinkit { background: #FFFDE6; color: #7a7200; }
+    .s-lusticx { background: #E6F1FB; color: #185FA5; }
+    .s-freelance { background: #EAF3DE; color: #3B6D11; }
+    .s-other { background: #f0f0f0; color: #666; }
+    .s-food { background: #FAEEDA; color: #854F0B; }
+    .s-fuel { background: #EEEDFE; color: #3C3489; }
+    .s-recharge { background: #E6F1FB; color: #185FA5; }
+    .s-shopping { background: #FBEAF0; color: #72243E; }
+    .s-entertainment { background: #E1F5EE; color: #085041; }
+    .entry-right { text-align: right; flex-shrink: 0; }
+    .entry-amount { font-size: 15px; font-weight: 700; }
+    .entry-amount.inc { color: #1D9E75; }
+    .entry-amount.exp { color: #E24B4A; }
+    .entry-date { font-size: 11px; color: #bbb; margin-top: 2px; }
+    .del-btn { background: none; border: none; cursor: pointer; color: #ddd; font-size: 16px; padding: 4px; margin-left: 4px; }
+    .del-btn:active { color: #E24B4A; }
+    .empty-state { padding: 40px 20px; text-align: center; color: #bbb; font-size: 14px; }
+
+    /* LOADING */
+    #loadingScreen { min-height: 100vh; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; background: #0F6E56; }
+    #loadingScreen .spin { width: 40px; height: 40px; border: 3px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 0.8s linear infinite; }
+    #loadingScreen p { color: white; font-size: 14px; opacity: 0.8; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* TOAST */
+    .toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); background: #1a1a1a; color: white; padding: 10px 20px; border-radius: 20px; font-size: 13px; z-index: 999; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; }
+    .toast.show { opacity: 1; }
+
+    /* BOTTOM NAV */
+    .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: white; border-top: 1px solid #f0f0f0; display: flex; max-width: 500px; margin: 0 auto; z-index: 200; }
+    .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 10px 0 8px; cursor: pointer; color: #bbb; font-size: 10px; gap: 3px; }
+    .nav-item .nav-icon { font-size: 20px; }
+    .nav-item.active { color: #0F6E56; }
+
+    /* PAGES */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* STATS PAGE */
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px; }
+    .stat-card { background: white; border-radius: 14px; padding: 14px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+    .stat-card .slabel { font-size: 11px; color: #aaa; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-card .sval { font-size: 20px; font-weight: 700; }
+    .source-breakdown { background: white; margin: 0 12px 12px; border-radius: 16px; padding: 14px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+    .source-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #f5f5f0; }
+    .source-row:last-child { border-bottom: none; }
+    .source-name { font-size: 14px; font-weight: 500; }
+    .source-amt { font-size: 14px; font-weight: 700; color: #1D9E75; }
+
+    .sync-indicator { font-size: 11px; color: rgba(255,255,255,0.6); text-align: center; padding: 4px 0 0; }
+  </style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loadingScreen">
+  <div class="spin"></div>
+  <p>Loading Paisa Tracker...</p>
+</div>
+
+<!-- AUTH -->
+<div id="authScreen" style="display:none">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="icon">💰</div>
+      <h1>Paisa Tracker</h1>
+      <p>Apni kamaai track karo</p>
+    </div>
+    <div class="auth-tabs">
+      <div class="auth-tab active" id="loginTab" onclick="switchAuthTab('login')">Login</div>
+      <div class="auth-tab" id="signupTab" onclick="switchAuthTab('signup')">Sign Up</div>
+    </div>
+    <input class="inp" type="email" id="authEmail" placeholder="Email address" />
+    <input class="inp" type="password" id="authPassword" placeholder="Password" />
+    <input class="inp" type="text" id="authName" placeholder="Your name" style="display:none" />
+    <button class="btn-primary" id="authBtn" onclick="handleAuth()">Login</button>
+    <div class="auth-err" id="authErr"></div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="appScreen" style="display:none">
+  <div class="header">
+    <div class="header-top">
+      <h2>💰 Paisa Tracker</h2>
+      <button class="user-btn" onclick="handleLogout()">
+        <span id="userInitial">U</span>
+        <span id="userName">User</span>
+        <span>→</span>
+      </button>
+    </div>
+    <div class="metrics-row">
+      <div class="metric">
+        <div class="mlabel">Total Income</div>
+        <div class="mval pos" id="mIncome">₹0</div>
+      </div>
+      <div class="metric">
+        <div class="mlabel">Expense</div>
+        <div class="mval neg" id="mExpense">₹0</div>
+      </div>
+      <div class="metric">
+        <div class="mlabel">Savings</div>
+        <div class="mval" id="mSavings">₹0</div>
+      </div>
+    </div>
+    <div class="sync-indicator" id="syncStatus">Syncing...</div>
+  </div>
+
+  <!-- HOME PAGE -->
+  <div class="page active" id="homePage">
+    <!-- ADD SECTION -->
+    <div class="add-section">
+      <div class="type-tabs">
+        <button class="type-tab inc" id="ttInc" onclick="setEntryType('income')">+ Income</button>
+        <button class="type-tab" id="ttExp" onclick="setEntryType('expense')">- Expense</button>
+      </div>
+      <div id="incomeForm">
+        <div class="form-row">
+          <input class="form-inp" type="text" id="incDesc" placeholder="Description" />
+          <input class="form-inp" type="number" id="incAmt" placeholder="₹ Amount" style="max-width:110px" />
+        </div>
+        <div class="form-row">
+          <select class="form-inp" id="incSource">
+            <option value="swiggy">🛵 Swiggy</option>
+            <option value="blinkit">💛 Blinkit</option>
+            <option value="lusticx">🌐 LusticX</option>
+            <option value="freelance">💻 Freelance</option>
+            <option value="other">📦 Other</option>
+          </select>
+          <input class="form-inp" type="date" id="incDate" style="max-width:140px" />
+          <button class="add-btn inc" onclick="addEntry('income')">Add</button>
+        </div>
+      </div>
+      <div id="expenseForm" style="display:none">
+        <div class="form-row">
+          <input class="form-inp" type="text" id="expDesc" placeholder="Description" />
+          <input class="form-inp" type="number" id="expAmt" placeholder="₹ Amount" style="max-width:110px" />
+        </div>
+        <div class="form-row">
+          <select class="form-inp" id="expCat">
+            <option value="food">🍕 Food</option>
+            <option value="fuel">⛽ Fuel</option>
+            <option value="recharge">📱 Recharge</option>
+            <option value="shopping">🛍️ Shopping</option>
+            <option value="entertainment">🎮 Entertainment</option>
+            <option value="other">📦 Other</option>
+          </select>
+          <input class="form-inp" type="date" id="expDate" style="max-width:140px" />
+          <button class="add-btn exp" onclick="addEntry('expense')">Add</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CHART -->
+    <div class="chart-section">
+      <div class="section-title">Last 6 months</div>
+      <div class="chart-bars" id="chartBars"></div>
+      <div class="chart-legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#1D9E75"></div>Income</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#E24B4A"></div>Expense</div>
+      </div>
+    </div>
+
+    <!-- ENTRIES -->
+    <div class="entries-section">
+      <div class="entries-header">
+        <div class="section-title" style="margin:0">Transactions</div>
+        <div class="filter-pills">
+          <button class="pill active" onclick="setFilter('all',this)">All</button>
+          <button class="pill" onclick="setFilter('income',this)">Income</button>
+          <button class="pill" onclick="setFilter('expense',this)">Expense</button>
+        </div>
+      </div>
+      <div id="entriesList"></div>
+    </div>
+  </div>
+
+  <!-- STATS PAGE -->
+  <div class="page" id="statsPage">
+    <div style="padding:14px 14px 4px; font-size:16px; font-weight:600;">Analytics</div>
+    <div class="stats-grid" id="statsGrid"></div>
+    <div class="source-breakdown">
+      <div class="section-title">Income by source</div>
+      <div id="sourceBreakdown"></div>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <div class="bottom-nav">
+    <div class="nav-item active" id="navHome" onclick="showPage('home')">
+      <span class="nav-icon">🏠</span>
+      <span>Home</span>
+    </div>
+    <div class="nav-item" id="navStats" onclick="showPage('stats')">
+      <span class="nav-icon">📊</span>
+      <span>Stats</span>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- FIREBASE -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, query, where, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAr6ZtsULwH32Mjnri64HBvXSQl2IxksKs",
+  authDomain: "tracker-earning.firebaseapp.com",
+  projectId: "tracker-earning",
+  storageBucket: "tracker-earning.firebasestorage.app",
+  messagingSenderId: "351004882959",
+  appId: "1:351004882959:web:5ee8beea2fe5f937eccb7a"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let entries = [];
+let currentUser = null;
+let unsubscribe = null;
+let entryType = 'income';
+let filterType = 'all';
+
+// ---- AUTH ----
+window.switchAuthTab = (tab) => {
+  document.getElementById('loginTab').className = 'auth-tab' + (tab==='login'?' active':'');
+  document.getElementById('signupTab').className = 'auth-tab' + (tab==='signup'?' active':'');
+  document.getElementById('authName').style.display = tab==='signup' ? '' : 'none';
+  document.getElementById('authBtn').textContent = tab==='login' ? 'Login' : 'Create Account';
+  document.getElementById('authErr').textContent = '';
+  window._authTab = tab;
+};
+window._authTab = 'login';
+
+window.handleAuth = async () => {
+  const email = document.getElementById('authEmail').value.trim();
+  const pass = document.getElementById('authPassword').value;
+  const name = document.getElementById('authName').value.trim();
+  const errEl = document.getElementById('authErr');
+  errEl.textContent = '';
+  if (!email || !pass) { errEl.textContent = 'Email aur password bharo'; return; }
+  try {
+    if (window._authTab === 'signup') {
+      const cred = await createUserWithEmailAndPassword(auth, email, pass);
+      if (name) await updateProfile(cred.user, { displayName: name });
+    } else {
+      await signInWithEmailAndPassword(auth, email, pass);
+    }
+  } catch(e) {
+    const msgs = {
+      'auth/email-already-in-use': 'Email pehle se registered hai',
+      'auth/invalid-email': 'Email sahi nahi hai',
+      'auth/weak-password': 'Password kam se kam 6 characters',
+      'auth/invalid-credential': 'Email ya password galat hai',
+      'auth/user-not-found': 'Account nahi mila',
+      'auth/wrong-password': 'Password galat hai'
+    };
+    errEl.textContent = msgs[e.code] || e.message;
+  }
+};
+
+window.handleLogout = async () => {
+  if (confirm('Logout karna hai?')) { await signOut(auth); }
+};
+
+// ---- AUTH STATE ----
+onAuthStateChanged(auth, (user) => {
+  document.getElementById('loadingScreen').style.display = 'none';
+  if (user) {
+    currentUser = user;
+    document.getElementById('authScreen').style.display = 'none';
+    document.getElementById('appScreen').style.display = 'block';
+    const name = user.displayName || user.email.split('@')[0];
+    document.getElementById('userName').textContent = name.split(' ')[0];
+    document.getElementById('userInitial').textContent = name[0].toUpperCase();
+    loadEntries();
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('incDate').value = today;
+    document.getElementById('expDate').value = today;
+  } else {
+    currentUser = null;
+    if (unsubscribe) unsubscribe();
+    document.getElementById('authScreen').style.display = 'flex';
+    document.getElementById('appScreen').style.display = 'none';
+  }
+});
+
+// ---- DATA ----
+function loadEntries() {
+  if (!currentUser) return;
+  const q = query(collection(db, 'entries'), where('uid', '==', currentUser.uid), orderBy('createdAt', 'desc'));
+  if (unsubscribe) unsubscribe();
+  unsubscribe = onSnapshot(q, (snap) => {
+    entries = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    document.getElementById('syncStatus').textContent = '✓ Synced';
+    render();
+  }, (err) => {
+    document.getElementById('syncStatus').textContent = '⚠ Sync error';
+    console.error(err);
+  });
+}
+
+window.addEntry = async (type) => {
+  if (!currentUser) return;
+  let desc, amt, source, date;
+  if (type === 'income') {
+    desc = document.getElementById('incDesc').value.trim();
+    amt = parseFloat(document.getElementById('incAmt').value);
+    source = document.getElementById('incSource').value;
+    date = document.getElementById('incDate').value;
+  } else {
+    desc = document.getElementById('expDesc').value.trim();
+    amt = parseFloat(document.getElementById('expAmt').value);
+    source = document.getElementById('expCat').value;
+    date = document.getElementById('expDate').value;
+  }
+  if (!desc || isNaN(amt) || amt <= 0) { showToast('Description aur amount bharo'); return; }
+  document.getElementById('syncStatus').textContent = 'Saving...';
+  try {
+    await addDoc(collection(db, 'entries'), {
+      uid: currentUser.uid, type, desc, amt, source, date,
+      createdAt: new Date().toISOString()
+    });
+    if (type === 'income') {
+      document.getElementById('incDesc').value = '';
+      document.getElementById('incAmt').value = '';
+    } else {
+      document.getElementById('expDesc').value = '';
+      document.getElementById('expAmt').value = '';
+    }
+    showToast('Entry add ho gayi!');
+  } catch(e) { showToast('Error: ' + e.message); }
+};
+
+window.deleteEntry = async (id) => {
+  if (!confirm('Delete karna hai?')) return;
+  try {
+    await deleteDoc(doc(db, 'entries', id));
+    showToast('Entry delete ho gayi');
+  } catch(e) { showToast('Error deleting'); }
+};
+
+// ---- UI ----
+window.setEntryType = (type) => {
+  entryType = type;
+  document.getElementById('incomeForm').style.display = type==='income' ? '' : 'none';
+  document.getElementById('expenseForm').style.display = type==='expense' ? '' : 'none';
+  document.getElementById('ttInc').className = 'type-tab' + (type==='income' ? ' inc' : '');
+  document.getElementById('ttExp').className = 'type-tab' + (type==='expense' ? ' exp' : '');
+};
+
+window.setFilter = (f, btn) => {
+  filterType = f;
+  document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  renderEntries();
+};
+
+window.showPage = (page) => {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(page+'Page').classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('nav'+page.charAt(0).toUpperCase()+page.slice(1)).classList.add('active');
+  if (page === 'stats') renderStats();
+};
+
+function fmt(n) { return '₹' + Math.round(n).toLocaleString('en-IN'); }
+
+function render() {
+  const inc = entries.filter(e=>e.type==='income').reduce((s,e)=>s+e.amt,0);
+  const exp = entries.filter(e=>e.type==='expense').reduce((s,e)=>s+e.amt,0);
+  const net = inc - exp;
+  document.getElementById('mIncome').textContent = fmt(inc);
+  document.getElementById('mExpense').textContent = fmt(exp);
+  const sv = document.getElementById('mSavings');
+  sv.textContent = fmt(Math.abs(net));
+  sv.className = 'mval ' + (net >= 0 ? 'pos' : 'neg');
+  renderEntries();
+  renderChart();
+}
+
+function renderEntries() {
+  const list = document.getElementById('entriesList');
+  let filtered = entries;
+  if (filterType !== 'all') filtered = entries.filter(e => e.type === filterType);
+  if (!filtered.length) {
+    list.innerHTML = '<div class="empty-state">Koi entry nahi hai abhi.<br>Upar se add karo!</div>';
+    return;
+  }
+  const icons = { swiggy:'🛵', blinkit:'💛', lusticx:'🌐', freelance:'💻', food:'🍕', fuel:'⛽', recharge:'📱', shopping:'🛍️', entertainment:'🎮', other:'📦' };
+  list.innerHTML = filtered.map(e => `
+    <div class="entry">
+      <div class="entry-icon ${e.type}">${icons[e.source]||'📦'}</div>
+      <div class="entry-info">
+        <div class="entry-desc">${e.desc}</div>
+        <div class="entry-meta"><span class="source-badge s-${e.source}">${e.source}</span></div>
+      </div>
+      <div class="entry-right">
+        <div class="entry-amount ${e.type}">${e.type==='income'?'+':'-'}${fmt(e.amt)}</div>
+        <div class="entry-date">${e.date||''}</div>
+      </div>
+      <button class="del-btn" onclick="deleteEntry('${e.id}')">✕</button>
+    </div>
+  `).join('');
+}
+
+function renderChart() {
+  const now = new Date();
+  const months = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push({ year: d.getFullYear(), month: d.getMonth(), label: d.toLocaleString('default',{month:'short'}) });
+  }
+  const maxVal = Math.max(...months.map(m => {
+    const inc = entries.filter(e=>e.type==='income'&&e.date&&new Date(e.date).getMonth()===m.month&&new Date(e.date).getFullYear()===m.year).reduce((s,e)=>s+e.amt,0);
+    const exp = entries.filter(e=>e.type==='expense'&&e.date&&new Date(e.date).getMonth()===m.month&&new Date(e.date).getFullYear()===m.year).reduce((s,e)=>s+e.amt,0);
+    return Math.max(inc, exp);
+  }), 1);
+
+  document.getElementById('chartBars').innerHTML = months.map(m => {
+    const inc = entries.filter(e=>e.type==='income'&&e.date&&new Date(e.date).getMonth()===m.month&&new Date(e.date).getFullYear()===m.year).reduce((s,e)=>s+e.amt,0);
+    const exp = entries.filter(e=>e.type==='expense'&&e.date&&new Date(e.date).getMonth()===m.month&&new Date(e.date).getFullYear()===m.year).reduce((s,e)=>s+e.amt,0);
+    const ih = Math.round((inc/maxVal)*90);
+    const eh = Math.round((exp/maxVal)*90);
+    return `<div class="bar-group">
+      <div class="bar-wrap">
+        <div class="bar inc" style="height:${ih}px" title="${fmt(inc)}"></div>
+        <div class="bar exp" style="height:${eh}px" title="${fmt(exp)}"></div>
+      </div>
+      <div class="bar-label">${m.label}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderStats() {
+  const inc = entries.filter(e=>e.type==='income').reduce((s,e)=>s+e.amt,0);
+  const exp = entries.filter(e=>e.type==='expense').reduce((s,e)=>s+e.amt,0);
+  const swiggy = entries.filter(e=>e.source==='swiggy').reduce((s,e)=>s+e.amt,0);
+  const blinkit = entries.filter(e=>e.source==='blinkit').reduce((s,e)=>s+e.amt,0);
+  const days = [...new Set(entries.map(e=>e.date))].length || 1;
+  const avgDay = inc / days;
+
+  document.getElementById('statsGrid').innerHTML = `
+    <div class="stat-card"><div class="slabel">Total income</div><div class="sval" style="color:#1D9E75">${fmt(inc)}</div></div>
+    <div class="stat-card"><div class="slabel">Total expense</div><div class="sval" style="color:#E24B4A">${fmt(exp)}</div></div>
+    <div class="stat-card"><div class="slabel">Net savings</div><div class="sval">${fmt(inc-exp)}</div></div>
+    <div class="stat-card"><div class="slabel">Avg per day</div><div class="sval">${fmt(avgDay)}</div></div>
+  `;
+
+  const sources = ['swiggy','blinkit','lusticx','freelance','other'];
+  const icons = { swiggy:'🛵', blinkit:'💛', lusticx:'🌐', freelance:'💻', other:'📦' };
+  document.getElementById('sourceBreakdown').innerHTML = sources.map(s => {
+    const amt = entries.filter(e=>e.type==='income'&&e.source===s).reduce((a,e)=>a+e.amt,0);
+    if (!amt) return '';
+    return `<div class="source-row">
+      <div class="source-name">${icons[s]} ${s.charAt(0).toUpperCase()+s.slice(1)}</div>
+      <div class="source-amt">${fmt(amt)}</div>
+    </div>`;
+  }).join('');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// Enter key support
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    if (entryType === 'income') window.addEntry('income');
+    else window.addEntry('expense');
+  }
+});
+</script>
+
+<!-- SERVICE WORKER REGISTRATION -->
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(() => {
+    console.log('SW registered');
+  }).catch(err => console.log('SW error:', err));
+}
+</script>
+</body>
+</html>
